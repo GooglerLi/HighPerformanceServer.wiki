@@ -8,18 +8,18 @@ IO多路复用是一种同步IO模型，实现一个线程可以监视多个文�
 
 同步阻塞（BIO）
 服务端采用单线程，当accept一个请求后，在recv或send调用阻塞时，将无法accept其他请求（必须等上一个请求处recv或send完），无法处理并发
-// 伪代码描述
-while(1) {
-  // accept阻塞
-  client_fd = accept(listen_fd)
-  fds.append(client_fd)
-  for (fd in fds) {
-    // recv阻塞（会影响上面的accept）
-    if (recv(fd)) {
-      // logic
-    }
-  }  
-}
+`// 伪代码描述`
+`while(1) {`
+  `// accept阻塞`
+  `client_fd = accept(listen_fd)`
+  `fds.append(client_fd)`
+  `for (fd in fds) {`
+    `// recv阻塞（会影响上面的accept）`
+    `if (recv(fd)) {`
+      `// logic`
+    `}`
+  `}  `
+`}`
 
 服务器端采用多线程，当accept一个请求后，开启线程进行recv，可以完成并发处理，但随着请求数增加需要增加系统线程，大量的线程占用很大的内存空间，并且线程切换会带来很大的开销，10000个线程真正发生读写事件的线程数不会超过20%，每次accept都开一个线程也是一种资源浪费
 // 伪代码描述

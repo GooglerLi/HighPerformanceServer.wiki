@@ -1,9 +1,8 @@
 彻底理解IO多路复用
 
 1、什么是IO多路复用
-「定义」
+IO多路复用是一种同步IO模型，实现一个线程可以监视多个文件句柄；一旦某个文件句柄就绪，就能够通知应用程序进行相应的读写操作；没有文件句柄就绪时会阻塞应用程序，交出cpu。多路是指网络连接，复用指的是同一个线程。
 
-IO多路复用是一种同步IO模型，实现一个线程可以监视多个文件句柄；一旦某个文件句柄就绪，就能够通知应用程序进行相应的读写操作；没有文件句柄就绪时会阻塞应用程序，交出cpu。多路是指网络连接，复用指的是同一个线程
 2、为什么有IO多路复用机制?
 没有IO多路复用机制时，有BIO、NIO两种实现方式，但有一些问题
 
@@ -21,7 +20,7 @@ while(1) {
     }
   }  
 }
-复制代码
+
 服务器端采用多线程，当accept一个请求后，开启线程进行recv，可以完成并发处理，但随着请求数增加需要增加系统线程，大量的线程占用很大的内存空间，并且线程切换会带来很大的开销，10000个线程真正发生读写事件的线程数不会超过20%，每次accept都开一个线程也是一种资源浪费
 // 伪代码描述
 while(1) {
@@ -36,10 +35,8 @@ while(1) {
   }  
 }
 
-复制代码
 同步非阻塞（NIO）
 服务器端当accept一个请求后，加入fds集合，每次轮询一遍fds集合recv(非阻塞)数据，没有数据则立即返回错误，每次轮询所有fd（包括没有发生读写事件的fd）会很浪费cpu
-setNonblocking(listen_fd)
 // 伪代码描述
 while(1) {
   // accept非阻塞（cpu一直忙轮询）
@@ -62,10 +59,9 @@ while(1) {
     }
   }  
 }
-复制代码
+
 IO多路复用（现在的做法）
 服务器端采用单线程通过select/epoll等系统调用获取fd列表，遍历有事件的fd进行accept/recv/send，使其能支持更多的并发连接请求
-fds = [listen_fd]
 // 伪代码描述
 while(1) {
   // 通过内核获取有读写事件发生的fd，只要有一个则返回，无则阻塞
@@ -79,11 +75,12 @@ while(1) {
     }
   }  
 }
-复制代码
+
 3、IO多路复用的三种实现方式
 select
 poll
 epoll
+
 4、select函数接口
 ​#include <sys/select.h>
 #include <sys/time.h>
@@ -110,7 +107,7 @@ FD_ZERO(int fd, fd_set* fds)   // 清空集合
 FD_SET(int fd, fd_set* fds)    // 将给定的描述符加入集合
 FD_ISSET(int fd, fd_set* fds)  // 判断指定描述符是否在集合中 
 FD_CLR(int fd, fd_set* fds)    // 将给定的描述符从文件中删除  
-复制代码
+
 5、select使用示例
 int main() {
   /*
@@ -148,11 +145,12 @@ int main() {
       }
     }
   }
-复制代码
+
 6、select缺点
 单个进程所打开的FD是有限制的，通过FD_SETSIZE设置，默认1024
 每次调用select，都需要把fd集合从用户态拷贝到内核态，这个开销在fd很多时会很大
 对socket扫描时是线性扫描，采用轮询的方法，效率较低（高并发时）
+
 7、poll函数接口
 poll与select相比，只是没有fd的限制，其它基本一样
 
@@ -166,7 +164,7 @@ struct pollfd {
 
 // API
 int poll(struct pollfd fds[], nfds_t nfds, int timeout);
-复制代码
+
 8、poll使用示例
 // 先宏定义长度
 #define MAX_POLLFD_LEN 4096  
@@ -214,10 +212,11 @@ int main() {
       }
     }
   }
-复制代码
+
 9、poll缺点
 每次调用poll，都需要把fd集合从用户态拷贝到内核态，这个开销在fd很多时会很大
 对socket扫描时是线性扫描，采用轮询的方法，效率较低（高并发时）
+
 10、epoll函数接口
 #include <sys/epoll.h>
 
@@ -237,7 +236,7 @@ struct eventpoll {
 int epoll_create(int size); // 内核中间加一个 ep 对象，把所有需要监听的 socket 都放到 ep 对象中
 int epoll_ctl(int epfd, int op, int fd, struct epoll_event *event); // epoll_ctl 负责把 socket 增加、删除到内核红黑树
 int epoll_wait(int epfd, struct epoll_event * events, int maxevents, int timeout);// epoll_wait 负责检测可读队列，没有可读 socket 则阻塞进程
-复制代码
+
 11、epoll使用示例
 int main(int argc, char* argv[])
 {
@@ -275,22 +274,26 @@ int main(int argc, char* argv[])
     }
     return 0;
 }
-复制代码
+
 12、epoll缺点
 epoll只能工作在linux下
+
 13、epoll LT 与 ET模式的区别
 epoll有EPOLLLT和EPOLLET两种触发模式，LT是默认的模式，ET是“高速”模式。
 LT模式下，只要这个fd还有数据可读，每次 epoll_wait都会返回它的事件，提醒用户程序去操作
 ET模式下，它只会提示一次，直到下次再有数据流入之前都不会再提示了，无论fd中是否还有数据可读。所以在ET模式下，read一个fd的时候一定要把它的buffer读完，或者遇到EAGAIN错误
+
 14、epoll应用
 redis
 nginx
+
 15、select/poll/epoll之间的区别
 select	poll	epoll
 数据结构	bitmap	数组	红黑树
 最大连接数	1024	无上限	无上限
 fd拷贝	每次调用select拷贝	每次调用poll拷贝	fd首次调用epoll_ctl拷贝，每次调用epoll_wait不拷贝
 工作效率	轮询：O(n)	轮询：O(n)	回调：O(1)
+
 16、完整代码示例
 代码示例[1]
 
@@ -299,4 +302,3 @@ fd拷贝	每次调用select拷贝	每次调用poll拷贝	fd首次调用epoll_ctl
 nginx/redis 所使用的IO模型是什么？
 select、poll、epoll之间的区别
 epoll 水平触发（LT）与 边缘触发（ET）的区别？
-参考资料
